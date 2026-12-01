@@ -13,7 +13,8 @@ final class AppModel {
             else { UserDefaults.standard.removeObject(forKey: "sourceBundleID") }
         }
     }
-    /// Name for the next recording's file.
+    /// Name for the recording's file. It can be edited while recording: the file is
+    /// renamed to whatever this says when you press Stop.
     var recordingName: String {
         didSet { UserDefaults.standard.set(recordingName, forKey: "recordingName") }
     }
@@ -28,6 +29,8 @@ final class AppModel {
     }()
 
     private var currentURL: URL?
+    /// The file name (without number suffix) the current recording was started under.
+    private var startedBaseName: String?
 
     private init() {
         recordingName = UserDefaults.standard.string(forKey: "recordingName") ?? "My Recording"
@@ -63,20 +66,33 @@ final class AppModel {
             }
             return
         }
-        let url = nextFileURL()
+        let url = nextFileURL(for: recordingName)
         do {
             try recorder.start(source: source, to: url)
             currentURL = url
+            startedBaseName = baseName(recordingName)
         } catch {
             alert("Couldn't start recording", error.localizedDescription)
         }
     }
 
     func stopRecording() {
-        guard let url = currentURL else { return }
+        guard var url = currentURL else { return }
         let heard = recorder.heardSound
         recorder.stop()
         currentURL = nil
+        // The name may have been edited while recording: the file takes the name shown at Stop.
+        if baseName(recordingName) != startedBaseName {
+            let renamed = nextFileURL(for: recordingName)
+            do {
+                try FileManager.default.moveItem(at: url, to: renamed)
+                url = renamed
+            } catch {
+                alert("Couldn't rename the recording",
+                      "It's saved as \(url.lastPathComponent). \(error.localizedDescription)")
+            }
+        }
+        startedBaseName = nil
         lastRecording = url
         if let error = recorder.writeError {
             alert("Part of the recording couldn't be saved",
@@ -96,13 +112,18 @@ final class AppModel {
         }
     }
 
-    /// "My Recording.m4a", then "My Recording 2.m4a", and so on.
-    private func nextFileURL() -> URL {
-        let cleaned = recordingName
+    /// The name as a safe file name: no slashes or colons, never empty.
+    private func baseName(_ name: String) -> String {
+        let cleaned = name
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = cleaned.isEmpty ? "Recording" : cleaned
+        return cleaned.isEmpty ? "Recording" : cleaned
+    }
+
+    /// "My Recording.m4a", then "My Recording 2.m4a", and so on. Never an existing file.
+    private func nextFileURL(for name: String) -> URL {
+        let base = baseName(name)
         var url = folder.appendingPathComponent(base + ".m4a")
         var n = 2
         while FileManager.default.fileExists(atPath: url.path) {
