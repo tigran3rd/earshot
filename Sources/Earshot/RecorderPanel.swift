@@ -1,7 +1,7 @@
 import SwiftUI
 
-// A compact retro recorder: wood frame, one analog VU meter, a source bar, a chrome record
-// button, a name field, a digit counter and a speaker grille.
+// A compact retro recorder: wood frame, one analog VU meter, a source bar, chrome pause and
+// record buttons, a name field, a digit counter and a speaker grille.
 
 struct RecorderPanel: View {
     @Environment(AppModel.self) private var model
@@ -12,13 +12,18 @@ struct RecorderPanel: View {
             VUMeter(level: model.recorder.isRecording ? model.recorder.level : 0)
                 .frame(height: 82)
                 .overlay(DragHandle())
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 SourcePicker()
-                RecordButton(isRecording: model.recorder.isRecording) { model.toggleRecording() }
+                PauseButton(isRecording: model.recorder.isRecording, isPaused: model.recorder.isPaused) {
+                    model.togglePause()
+                }
+                RecordButton(isRecording: model.recorder.isRecording, isPaused: model.recorder.isPaused) {
+                    model.toggleRecording()
+                }
             }
             HStack(spacing: 10) {
                 NameField(text: $model.recordingName, onReveal: model.revealLastRecording)
-                DigitTimer(seconds: model.recorder.elapsed)
+                DigitTimer(seconds: model.recorder.elapsed, blinking: model.recorder.isPaused)
                 SettingsButton()
             }
             Grille().overlay(DragHandle())
@@ -27,7 +32,7 @@ struct RecorderPanel: View {
         .background(InnerPanel().overlay(DragHandle()))
         .padding(10)
         .background(WoodFrame().overlay(DragHandle()))
-        .frame(width: 400)
+        .frame(width: 450)
     }
 }
 

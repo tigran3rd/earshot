@@ -24,6 +24,10 @@ enum CaptureSource: Hashable {
 @MainActor @Observable
 final class SystemAudioRecorder {
     private(set) var isRecording = false
+    /// Paused recordings keep their file open; nothing is written until you resume, and the
+    /// pause leaves no gap in the file.
+    private(set) var isPaused = false
+    /// Recorded time so far, not counting pauses.
     private(set) var elapsed: TimeInterval = 0
     /// RMS level (linear, 0...1) of the last ~50 ms of audio, for the VU meter.
     private(set) var level: Float = 0
@@ -34,14 +38,16 @@ final class SystemAudioRecorder {
 
     private var session: TapSession?
     private var timer: Timer?
-    private var startDate: Date?
+    /// Recorded time before the current running stretch, and when that stretch began.
+    private var elapsedBeforeRun: TimeInterval = 0
+    private var runningSince: Date?
 
     func start(source: CaptureSource, to url: URL) throws {
         guard !isRecording else { return }
         let session = TapSession(source: source, url: url)
         session.onLevel = { [weak self] rms in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, !self.isPaused else { return }
                 self.level = rms
                 if rms > 0.0005 { self.heardSound = true }
             }
@@ -49,16 +55,33 @@ final class SystemAudioRecorder {
         try session.start()
         self.session = session
         isRecording = true
+        isPaused = false
         heardSound = false
         writeError = nil
         elapsed = 0
-        startDate = Date()
+        elapsedBeforeRun = 0
+        runningSince = Date()
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let start = self.startDate else { return }
-                self.elapsed = Date().timeIntervalSince(start)
-            }
+            Task { @MainActor in self?.updateElapsed() }
         }
+    }
+
+    func setPaused(_ paused: Bool) {
+        guard isRecording, paused != isPaused, let session else { return }
+        session.setPaused(paused)
+        if paused {
+            elapsedBeforeRun += Date().timeIntervalSince(runningSince ?? Date())
+            runningSince = nil
+            level = 0
+        } else {
+            runningSince = Date()
+        }
+        isPaused = paused
+        updateElapsed()
+    }
+
+    private func updateElapsed() {
+        elapsed = elapsedBeforeRun + (runningSince.map { Date().timeIntervalSince($0) } ?? 0)
     }
 
     /// Stops, finalises the file and returns its duration in seconds.
@@ -70,6 +93,9 @@ final class SystemAudioRecorder {
         writeError = session?.writeError
         session = nil
         isRecording = false
+        isPaused = false
+        runningSince = nil
+        elapsedBeforeRun = 0
         level = 0
         elapsed = 0 // back to 0:00:00, so the counter never looks like it is still running
         return duration
@@ -98,6 +124,8 @@ private final class TapSession: @unchecked Sendable {
     // IO-queue state.
     private var firstHostTime: UInt64 = 0
     private var queuedFrames: Int64 = 0
+    /// Host time the current pause began; 0 while running.
+    private var pausedAt: UInt64 = 0
     private var sumSquares: Double = 0
     private var sampleCount = 0
 
@@ -135,14 +163,29 @@ private final class TapSession: @unchecked Sendable {
             watchdog = nil
         }
         tearDown()
-        // Pad silence up to the moment Stop was pressed.
-        ioQueue.sync { padSilence(until: mach_absolute_time()) }
+        // Pad silence up to the moment Stop (or the pause before it) was pressed.
+        ioQueue.sync { padSilence(until: pausedAt != 0 ? pausedAt : mach_absolute_time()) }
         var seconds: TimeInterval = 0
         writeQueue.sync {
             if let format { seconds = Double(framesWritten) / format.sampleRate }
             file = nil // closes and finalises the file
         }
         return seconds
+    }
+
+    /// While paused, incoming audio is dropped. On resume the timeline is shifted by the
+    /// length of the pause, so the silence padding doesn't fill the pause in.
+    func setPaused(_ paused: Bool) {
+        ioQueue.sync {
+            let now = mach_absolute_time()
+            if paused, pausedAt == 0 {
+                padSilence(until: now)
+                pausedAt = now
+            } else if !paused, pausedAt != 0 {
+                if firstHostTime != 0 { firstHostTime += now - pausedAt }
+                pausedAt = 0
+            }
+        }
     }
 
     // MARK: Setup
@@ -262,6 +305,7 @@ private final class TapSession: @unchecked Sendable {
               let copy = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: view.frameLength)
         else { return }
 
+        if pausedAt != 0 { return } // paused: drop this buffer
         let host = time.mFlags.contains(.hostTimeValid) ? time.mHostTime : now
         if firstHostTime == 0 { firstHostTime = host }
         padSilence(until: host)

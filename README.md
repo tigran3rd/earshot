@@ -13,8 +13,11 @@ Handy for saving shows and streams to study later, for example for language prac
 - **Record one app or all apps.** Pick a running app from the Source menu (apps currently
   playing sound are listed first) or choose All Apps. Browser tabs work: Earshot taps the app's
   helper processes too, including ones that start playing after you press Record.
-- **Named files.** The name field sets the file name. Files are saved to
+- **Named files.** The name field sets the file name, and you can edit it while recording:
+  the file takes whatever the field says when you press Stop. Files are saved to
   `~/Music/Earshot`, and an existing file is never overwritten (`Name 2.m4a`, `Name 3.m4a`, …).
+- **Pause.** The small chrome key next to Record pauses and resumes (⌘P). Paused time leaves
+  no gap in the file; the record lamp and the counter blink while paused.
 - **Analog VU meter**, a running counter, and a menu bar icon that shows the elapsed time.
 - **Real-time files.** If the app goes quiet or its audio process restarts, the gap is kept as
   silence, so timestamps in the file match the original.
@@ -23,6 +26,7 @@ Handy for saving shows and streams to study later, for example for language prac
 | Shortcut | Action |
 | --- | --- |
 | ⌘R | Start / stop recording |
+| ⌘P | Pause / resume recording |
 | ⌘W | Hide the panel (click the Dock icon to bring it back) |
 
 ## Requirements

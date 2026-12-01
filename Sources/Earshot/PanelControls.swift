@@ -54,7 +54,7 @@ struct SourceLabel: View {
                 .font(.custom("GillSans", size: 21))
                 .foregroundStyle(Color(hex: 0xF4F4F4))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
             Triangle()
@@ -100,38 +100,57 @@ struct Triangle: Shape {
 
 // MARK: - Record button
 
+/// The brushed-chrome disc shared by the record and pause buttons.
+struct ChromeDisc: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.black.opacity(0.55)).frame(width: size + 4, height: size + 4).blur(radius: 2).offset(y: 2)
+            Circle()
+                .fill(AngularGradient(colors: [Color(hex: 0xF5F5F5), Color(hex: 0x8E8E8E), Color(hex: 0xE6E6E6),
+                                               Color(hex: 0x7A7A7A), Color(hex: 0xF0F0F0), Color(hex: 0x9C9C9C),
+                                               Color(hex: 0xF5F5F5)],
+                                      center: .center))
+                .overlay(Circle().fill(RadialGradient(colors: [.white.opacity(0.25), .clear, .black.opacity(0.25)],
+                                                      center: .topLeading, startRadius: 4, endRadius: size)))
+                .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .black.opacity(0.6)],
+                                                              startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+/// True for half of every `period` seconds, for blinking lamps and digits.
+private func blinkOn(_ date: Date, period: Double = 1.2) -> Bool {
+    date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) < period / 2
+}
+
 struct RecordButton: View {
     let isRecording: Bool
+    var isPaused = false
     let action: () -> Void
     @State private var glow = false
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Color.black.opacity(0.55)).frame(width: 60, height: 60).blur(radius: 2).offset(y: 2)
-                // Brushed chrome.
-                Circle()
-                    .fill(AngularGradient(colors: [Color(hex: 0xF5F5F5), Color(hex: 0x8E8E8E), Color(hex: 0xE6E6E6),
-                                                   Color(hex: 0x7A7A7A), Color(hex: 0xF0F0F0), Color(hex: 0x9C9C9C),
-                                                   Color(hex: 0xF5F5F5)],
-                                          center: .center))
-                    .overlay(Circle().fill(RadialGradient(colors: [.white.opacity(0.25), .clear, .black.opacity(0.25)],
-                                                          center: .topLeading, startRadius: 4, endRadius: 60)))
-                    .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .black.opacity(0.6)],
-                                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                    .frame(width: 56, height: 56)
-                // Ruby lamp.
-                Circle()
-                    .fill(RadialGradient(colors: isRecording
-                                         ? [Color(hex: 0xFF7A55), Color(hex: 0xE0200F), Color(hex: 0x6E0703)]
-                                         : [Color(hex: 0x8A1A0C), Color(hex: 0x480904), Color(hex: 0x1E0201)],
-                                         center: UnitPoint(x: 0.45, y: 0.42), startRadius: 1, endRadius: 15))
-                    .overlay(Circle().strokeBorder(Color.black.opacity(0.75), lineWidth: 2))
-                    .overlay(Ellipse().fill(Color.white.opacity(isRecording ? 0.5 : 0.28))
-                        .frame(width: 10, height: 5).offset(x: -2, y: -7).blur(radius: 0.7))
-                    .frame(width: 26, height: 26)
-                    .shadow(color: Color(hex: 0xFF3010).opacity(isRecording ? (glow ? 0.95 : 0.45) : 0),
-                            radius: isRecording ? 9 : 0)
+                ChromeDisc(size: 56)
+                // Ruby lamp: lit while recording, blinking slowly while paused.
+                TimelineView(.periodic(from: .now, by: 0.1)) { context in
+                    let lit = isRecording && (!isPaused || blinkOn(context.date))
+                    Circle()
+                        .fill(RadialGradient(colors: lit
+                                             ? [Color(hex: 0xFF7A55), Color(hex: 0xE0200F), Color(hex: 0x6E0703)]
+                                             : [Color(hex: 0x8A1A0C), Color(hex: 0x480904), Color(hex: 0x1E0201)],
+                                             center: UnitPoint(x: 0.45, y: 0.42), startRadius: 1, endRadius: 15))
+                        .overlay(Circle().strokeBorder(Color.black.opacity(0.75), lineWidth: 2))
+                        .overlay(Ellipse().fill(Color.white.opacity(lit ? 0.5 : 0.28))
+                            .frame(width: 10, height: 5).offset(x: -2, y: -7).blur(radius: 0.7))
+                        .frame(width: 26, height: 26)
+                        .shadow(color: Color(hex: 0xFF3010).opacity(lit && !isPaused ? (glow ? 0.95 : 0.45) : 0),
+                                radius: lit ? 9 : 0)
+                }
             }
             .contentShape(Circle())
         }
@@ -144,6 +163,41 @@ struct RecordButton: View {
                 withAnimation(.easeOut(duration: 0.2)) { glow = false }
             }
         }
+    }
+}
+
+/// A smaller chrome key with two engraved bars. The bars glow amber while paused.
+struct PauseButton: View {
+    let isRecording: Bool
+    let isPaused: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                ChromeDisc(size: 42)
+                Circle()
+                    .fill(RadialGradient(colors: [Color(hex: 0x2A2A2A), Color(hex: 0x0E0E0E)],
+                                         center: UnitPoint(x: 0.45, y: 0.4), startRadius: 1, endRadius: 13))
+                    .overlay(Circle().strokeBorder(Color.black.opacity(0.75), lineWidth: 2))
+                    .frame(width: 24, height: 24)
+                HStack(spacing: 3.5) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 1).fill(barColor).frame(width: 3.5, height: 10)
+                    }
+                }
+                .shadow(color: Color(hex: 0xFFAA22).opacity(isPaused ? 0.9 : 0), radius: isPaused ? 4 : 0)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isRecording)
+        .help(isPaused ? "Resume recording (⌘P)" : "Pause recording (⌘P)")
+    }
+
+    private var barColor: Color {
+        if isPaused { return Color(hex: 0xFFB43A) }
+        return isRecording ? Color(hex: 0xCFCFCF) : Color(hex: 0x4A4A4A)
     }
 }
 
@@ -179,16 +233,21 @@ struct NameField: View {
 
 struct DigitTimer: View {
     let seconds: TimeInterval
+    /// Blink the digits, like a tape counter holding its count while paused.
+    var blinking = false
 
     var body: some View {
         let s = Int(seconds)
         let h = min(s / 3600, 9), m = s / 60 % 60, sec = s % 60
-        HStack(spacing: 2) {
-            tile(h)
-            colon
-            tile(m / 10); tile(m % 10)
-            colon
-            tile(sec / 10); tile(sec % 10)
+        TimelineView(.periodic(from: .now, by: 0.1)) { context in
+            HStack(spacing: 2) {
+                tile(h)
+                colon
+                tile(m / 10); tile(m % 10)
+                colon
+                tile(sec / 10); tile(sec % 10)
+            }
+            .opacity(blinking && !blinkOn(context.date) ? 0.25 : 1)
         }
         .padding(3)
         .background(RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0x141414)))

@@ -47,6 +47,10 @@ final class AppModel {
         recorder.isRecording ? stopRecording() : startRecording()
     }
 
+    func togglePause() {
+        recorder.setPaused(!recorder.isPaused)
+    }
+
     func startRecording() {
         switch AudioCapturePermission.status() {
         case .granted: break

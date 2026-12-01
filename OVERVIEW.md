@@ -16,6 +16,7 @@ Mandarin. A separate Claude does the transcription, not the app.
    │     └─ private aggregate device ─► IO callback ─► serial queue
    │                                     └─ AVAudioFile AAC 128k ─► ~/Music/Earshot/<name>.m4a
    │     watchdog: if Core Audio stalls, rebuild the device, pad the gap with silence
+   │     pause: drop buffers and shift the timeline, so a pause leaves no gap
    ├─ AudioCapturePermission  asks via private TCCAccessRequest
    └─ RecorderPanel / VUMeter / MenuBarGlyph   retro UI, menu-bar timer
 ```

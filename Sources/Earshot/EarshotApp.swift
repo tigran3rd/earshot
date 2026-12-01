@@ -12,7 +12,8 @@ struct EarshotApp: App {
             MenuBarContent().environment(model)
         } label: {
             if model.recorder.isRecording {
-                Label(clock(model.recorder.elapsed), systemImage: "record.circle.fill")
+                Label(clock(model.recorder.elapsed),
+                      systemImage: model.recorder.isPaused ? "pause.circle.fill" : "record.circle.fill")
                     .labelStyle(.titleAndIcon)
             } else {
                 Image(nsImage: MenuBarGlyph.image)
@@ -24,6 +25,11 @@ struct EarshotApp: App {
                     model.toggleRecording()
                 }
                 .keyboardShortcut("r")
+                Button(model.recorder.isPaused ? "Resume Recording" : "Pause Recording") {
+                    model.togglePause()
+                }
+                .keyboardShortcut("p")
+                .disabled(!model.recorder.isRecording)
                 Button("Show Last Recording in Finder") { model.revealLastRecording() }
                 Button("Open Recordings Folder") { NSWorkspace.shared.open(model.folder) }
             }
@@ -38,6 +44,9 @@ struct MenuBarContent: View {
         Button(model.recorder.isRecording ? "Stop Recording (\(clock(model.recorder.elapsed)))"
                                           : "Start Recording") {
             model.toggleRecording()
+        }
+        if model.recorder.isRecording {
+            Button(model.recorder.isPaused ? "Resume Recording" : "Pause Recording") { model.togglePause() }
         }
         Text("Source: \(model.source.label)")
         Divider()
