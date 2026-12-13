@@ -99,7 +99,7 @@ struct VUMeter: View {
         ctx.draw(Text("+").font(.system(size: 14, weight: .heavy)).foregroundColor(Color(hex: 0xD2391F)),
                  at: CGPoint(x: size.width - 18, y: 13))
         // Maker's mark.
-        ctx.draw(Text("EARSHOT").font(.custom("GillSans-Bold", size: 10)).tracking(2.5)
+        ctx.draw(Text("PHONO").font(.custom("GillSans-Bold", size: 10)).tracking(2.5)
                     .foregroundColor(Color(hex: 0x8C8C8C)),
                  at: CGPoint(x: size.width / 2, y: size.height * 0.40 + 25))
     }

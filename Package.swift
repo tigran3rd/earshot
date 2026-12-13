@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Earshot",
+    name: "Phono",
     platforms: [.macOS(.v26)],
     targets: [
         .executableTarget(
-            name: "Earshot",
-            path: "Sources/Earshot",
+            name: "Phono",
+            path: "Sources/Phono",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

@@ -299,6 +299,10 @@ struct SettingsButton: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Open Recordings Folder") { NSWorkspace.shared.open(model.folder) }
                 Divider()
+                Text("Flashcards").font(.headline)
+                Text("Transcribe recordings and add cards to Anki.").font(.caption).foregroundStyle(.secondary)
+                Button("Open Flashcards…") { open = false; AppDelegate.showFlashcards() }
+                Divider()
                 PermissionRow()
             }
             .padding(16)

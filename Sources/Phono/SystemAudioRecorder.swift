@@ -3,7 +3,7 @@ import CoreAudio
 import Observation
 import os
 
-private let log = Logger(subsystem: "com.tigrank.earshot", category: "capture")
+private let log = Logger(subsystem: "com.tigrank.phono", category: "capture")
 
 /// What to record: one app, or every app's audio mixed together. Never the microphone.
 enum CaptureSource: Hashable {
@@ -135,9 +135,9 @@ private final class TapSession: @unchecked Sendable {
     /// The first write failure, if any (writer-queue state; read after stop()).
     private(set) var writeError: Error?
 
-    private let ioQueue = DispatchQueue(label: "earshot.tap.io", qos: .userInitiated)
-    private let writeQueue = DispatchQueue(label: "earshot.tap.write", qos: .utility)
-    private let controlQueue = DispatchQueue(label: "earshot.tap.control")
+    private let ioQueue = DispatchQueue(label: "phono.tap.io", qos: .userInitiated)
+    private let writeQueue = DispatchQueue(label: "phono.tap.write", qos: .utility)
+    private let controlQueue = DispatchQueue(label: "phono.tap.control")
     private var watchdog: DispatchSourceTimer?
 
     init(source: CaptureSource, url: URL) {
@@ -204,7 +204,7 @@ private final class TapSession: @unchecked Sendable {
         }
         tapUUID = UUID()
         desc.uuid = tapUUID
-        desc.name = "Earshot"
+        desc.name = "Phono"
         desc.muteBehavior = .unmuted
         desc.isPrivate = true
         try check(AudioHardwareCreateProcessTap(desc, &tapID), "Creating the audio tap")
@@ -234,7 +234,7 @@ private final class TapSession: @unchecked Sendable {
                                                          default: AudioObjectID(kAudioObjectUnknown))
         let outputUID = try outputDevice.readString(kAudioDevicePropertyDeviceUID)
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Earshot Tap",
+            kAudioAggregateDeviceNameKey: "Phono Tap",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,

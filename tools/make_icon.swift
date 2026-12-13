@@ -1,4 +1,4 @@
-// Renders Earshot's app icon to Resources/AppIcon.icns.
+// Renders Phono's app icon to Resources/AppIcon.icns.
 // Run from the project root:  swift tools/make_icon.swift
 import SwiftUI
 import AppKit

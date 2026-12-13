@@ -1,9 +1,14 @@
 import SwiftUI
 
 @main
-struct EarshotApp: App {
+struct PhonoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var model = AppModel.shared
+    @State private var model: AppModel
+
+    init() {
+        Migration.run() // before AppModel picks its folder
+        _model = State(initialValue: AppModel.shared)
+    }
 
     var body: some Scene {
         // The recorder panel is an AppKit window (see PanelWindow); SwiftUI only provides the
@@ -30,6 +35,9 @@ struct EarshotApp: App {
                 }
                 .keyboardShortcut("p")
                 .disabled(!model.recorder.isRecording)
+                Button("Flashcards…") { AppDelegate.showFlashcards() }
+                    .keyboardShortcut("k")
+                Divider()
                 Button("Show Last Recording in Finder") { model.revealLastRecording() }
                 Button("Open Recordings Folder") { NSWorkspace.shared.open(model.folder) }
             }
@@ -49,11 +57,15 @@ struct MenuBarContent: View {
             Button(model.recorder.isPaused ? "Resume Recording" : "Pause Recording") { model.togglePause() }
         }
         Text("Source: \(model.source.label)")
+        if let job = CardMaker.shared.current {
+            Text("Making cards: \((job as NSString).deletingPathExtension) · \(CardMaker.shared.stage)")
+        }
         Divider()
-        Button("Show Earshot") { AppDelegate.showPanel() }
+        Button("Show Phono") { AppDelegate.showPanel() }
+        Button("Flashcards…") { AppDelegate.showFlashcards() }
         Button("Open Recordings Folder") { NSWorkspace.shared.open(model.folder) }
         Divider()
-        Button("Quit Earshot") { NSApp.terminate(nil) }
+        Button("Quit Phono") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }
@@ -65,6 +77,7 @@ func clock(_ t: Double) -> String {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static var panel: PanelWindow?
+    private static var flashcards: FlashcardsWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -79,6 +92,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         if let panel = Self.panel, panel.isVisible { panel.makeKeyAndOrderFront(nil) }
+    }
+
+    @MainActor static func showFlashcards() {
+        if flashcards == nil { flashcards = FlashcardsWindow() }
+        NSApp.activate()
+        flashcards?.makeKeyAndOrderFront(nil)
     }
 
     @MainActor static func showPanel() {
@@ -103,10 +122,10 @@ final class PanelWindow: NSWindow {
         backgroundColor = .clear
         hasShadow = true
         isReleasedWhenClosed = false
-        title = "Earshot"
+        title = "Phono"
         collectionBehavior = [.managed, .participatesInCycle]
-        if !setFrameUsingName("EarshotPanel") { center() }
-        setFrameAutosaveName("EarshotPanel")
+        if !setFrameUsingName("PhonoPanel") { center() }
+        setFrameAutosaveName("PhonoPanel")
     }
 
     override var canBecomeKey: Bool { true }

@@ -23,7 +23,7 @@ final class AppModel {
     /// Recordings are saved here as .m4a files.
     let folder: URL = {
         let url = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Earshot", isDirectory: true)
+            .appendingPathComponent("Phono", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
@@ -55,16 +55,16 @@ final class AppModel {
         switch AudioCapturePermission.status() {
         case .granted: break
         case .denied:
-            return alert("Earshot isn't allowed to record app audio",
-                         "Turn on Earshot under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only.",
+            return alert("Phono isn't allowed to record app audio",
+                         "Turn on Phono under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only.",
                          openSettings: true)
         case .unknown:
             Task {
                 if await AudioCapturePermission.request() {
                     startRecording()
                 } else {
-                    alert("Earshot needs permission to record app audio",
-                          "Allow Earshot under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only, then press Record again.",
+                    alert("Phono needs permission to record app audio",
+                          "Allow Phono under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only, then press Record again.",
                           openSettings: true)
                 }
             }
@@ -83,8 +83,17 @@ final class AppModel {
     func stopRecording() {
         guard var url = currentURL else { return }
         let heard = recorder.heardSound
-        recorder.stop()
+        let seconds = recorder.stop()
         currentURL = nil
+        // Core Audio sometimes never delivers a single buffer (the file is then just a header).
+        // Don't leave an empty file behind.
+        if seconds == 0 && recorder.writeError == nil {
+            try? FileManager.default.removeItem(at: url)
+            startedBaseName = nil
+            alert("Nothing was recorded",
+                  "No audio arrived from \(source.label), so no file was saved. If the show was playing, choose All Apps as the source and record again.")
+            return
+        }
         // The name may have been edited while recording: the file takes the name shown at Stop.
         if baseName(recordingName) != startedBaseName {
             let renamed = nextFileURL(for: recordingName)
@@ -101,9 +110,12 @@ final class AppModel {
         if let error = recorder.writeError {
             alert("Part of the recording couldn't be saved",
                   "\(url.lastPathComponent) may be incomplete. \(error.localizedDescription)")
-        } else if !heard {
+        } else if heard, CardMaker.shared.autoAfterRecording {
+            CardMaker.shared.enqueue(url)
+        }
+        if recorder.writeError == nil, !heard {
             alert("That recording is silent",
-                  "Nothing played from \(source.label) while recording. If something did play, check that Earshot is allowed under System Audio Recording Only.",
+                  "Nothing played from \(source.label) while recording. If something did play, check that Phono is allowed under System Audio Recording Only.",
                   openSettings: true)
         }
     }
